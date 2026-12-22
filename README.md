@@ -2,6 +2,8 @@
 
 A minimal, production-style single-user web app that lets you save plain-text notes or webpage URLs, index them into SQLite with vector embeddings, and ask grounded questions with cited source snippets.
 
+![AI Knowledge Inbox screenshot](docs/screenshot.png)
+
 ## Architecture
 
 ```text
