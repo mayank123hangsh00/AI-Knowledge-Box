@@ -13,14 +13,14 @@ Express + TypeScript API (server/)
   ├── Middleware: requestId + pino structured logging, Zod validation, error envelope
   ├── Services:   SSRF-safe URL fetcher (cheerio), paragraph/sentence chunker,
   │               cosine retrieval, transactional ingestion, grounded RAG
-  ├── Providers:  EmbeddingProvider & LlmProvider interfaces (OpenAI adapter)
+  ├── Providers:  EmbeddingProvider (local Transformers.js or API) & LlmProvider (Groq / OpenAI-compatible)
   └── Storage:    SQLite via built-in node:sqlite (WAL mode, Float32Array BLOBs)
 ```
 
 ### Key directories
 - `server/src/db/` — schema, WAL connection, transactional repository (`items` & `chunks`).
 - `server/src/services/` — `urlFetcher`, `chunker`, `retrieval`, `ingestion`, `rag`.
-- `server/src/providers/` — `EmbeddingProvider` / `LlmProvider` interfaces + OpenAI (or OpenAI-compatible) adapter.
+- `server/src/providers/` — `EmbeddingProvider` / `LlmProvider` interfaces + local Transformers.js embeddings (`localEmbeddings.ts`) and Groq/OpenAI-compatible adapter (`openai.ts`).
 - `server/src/routes/` — thin HTTP handlers (`POST /ingest`, `GET /items`, `GET /items/:id`, `DELETE /items/:id`, `POST /query`, `GET /health`).
 - `server/src/middleware/` — request ID + structured request logging, Zod validation, uniform JSON error envelope.
 - `web/src/` — React hooks (`useItems`, `useQuery`), typed API client, and clarity-first components (`IngestForm`, `ItemList`, `QueryPanel`, `AnswerView`, `ItemDetailModal`).
@@ -29,7 +29,7 @@ Express + TypeScript API (server/)
 
 ## Setup & Running Locally
 
-**Prerequisites:** Node.js 22.5+ (tested on Node `v24.13.0`, required for built-in `node:sqlite`) and an OpenAI API key (or any OpenAI-compatible API via `OPENAI_BASE_URL`).
+**Prerequisites:** Node.js 22.5+ (tested on Node `v24.13.0`, required for built-in `node:sqlite`) and a Groq API key (free tier — or an OpenAI / OpenAI-compatible key). Embeddings run locally out of the box with no extra API key.
 
 1. **Install dependencies:**
    ```bash
@@ -130,7 +130,7 @@ Returns DB status, item/chunk counts, `aiConfigured`, and active models.
 - **Tradeoff:** Heavier regex/structure-aware parsing isn't used (e.g., Markdown heading hierarchy, HTML table preservation, or semantic breakpoint detection). Code blocks and multi-column tables could still split awkwardly.
 
 ### 2. Vector Store Choice
-- **Chosen:** Built-in SQLite (`node:sqlite`, WAL mode) storing `Float32Array` embeddings as packed `BLOB`s (`4 bytes × dim`, ~6 KB per 1536-dim chunk), searched with exact in-process cosine similarity.
+- **Chosen:** Built-in SQLite (`node:sqlite`, WAL mode) storing `Float32Array` embeddings as packed `BLOB`s (`4 bytes × dim` — ~1.5 KB per 384-dim `Xenova/all-MiniLM-L6-v2` chunk, or ~6 KB for 1536-dim API models), searched with exact in-process cosine similarity.
 - **Why:** Zero external infrastructure, zero native C++ addon builds on Windows, survives restarts, keeps items + chunks + vectors transactionally consistent (`BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`), and yields exact recall for single-user corpora (thousands to low tens of thousands of chunks scan in milliseconds).
 - **Tradeoffs:**
   - `node:sqlite` prints a Node `ExperimentalWarning` (swap to `better-sqlite3` for a battle-tested sync addon if desired).
